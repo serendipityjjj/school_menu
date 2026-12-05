@@ -29,7 +29,13 @@ module.exports = async (req, res) => {
       });
       const r = await fetch(url);
       const j = await r.json();
-      if (!j.mealServiceDietInfo) break;              // INFO-200: 해당 자료 없음
+      if (!j.mealServiceDietInfo) {                    // 나이스가 보낸 결과 코드 그대로 전달
+        const R = j.RESULT || {};
+        if (R.CODE && R.CODE !== 'INFO-200') {
+          return res.status(502).json({ error: `나이스 응답: ${R.CODE} ${R.MESSAGE || ''}`, code: R.CODE, atpt: ATPT, schul: SCHUL });
+        }
+        break;                                         // INFO-200 = 해당 기간 자료 없음
+      }
       const total = j.mealServiceDietInfo[0].head[0].list_total_count;
       rows.push(...j.mealServiceDietInfo[1].row);
       if (rows.length >= total) break;
@@ -43,7 +49,7 @@ module.exports = async (req, res) => {
       dishes: String(r.DDISH_NM || '').split(/<br\s*\/?>/i).map(clean).filter(Boolean)
     }));
     res.setHeader('Cache-Control', 's-maxage=3600, stale-while-revalidate=86400');
-    return res.status(200).json({ meals });
+    return res.status(200).json({ meals, atpt: ATPT, schul: SCHUL, keySet: true });
   } catch (e) {
     return res.status(502).json({ error: '나이스 서버에 연결하지 못했습니다.' });
   }
